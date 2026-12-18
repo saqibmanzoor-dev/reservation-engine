@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  USER
+  ORGANIZER
+}
+
+enum ReservationStatus {
+  HELD
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  events       Event[]
+  reservations Reservation[]
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  organizerId String
+  organizer   User     @relation(fields: [organizerId], references: [id])
+  slots       Slot[]
+  createdAt   DateTime @default(now())
+}
+
+model Slot {
+  id             String        @id @default(cuid())
+  eventId        String
+  event          Event         @relation(fields: [eventId], references: [id])
+  startTime      DateTime
+  endTime        DateTime
+  totalCapacity  Int
+  availableSeats Int
+  version        Int           @default(0)
+  reservations   Reservation[]
+
+  @@index([eventId, startTime])
+}
+
+model Reservation {
+  id             String            @id @default(cuid())
+  slotId         String
+  slot           Slot              @relation(fields: [slotId], references: [id])
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  status         ReservationStatus @default(HELD)
+  idempotencyKey String            @unique
+  expiresAt      DateTime
+  createdAt      DateTime          @default(now())
+
+  @@index([slotId, status])
+  @@index([userId, createdAt])
+}
